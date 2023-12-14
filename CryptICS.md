@@ -1,5 +1,3 @@
-Docs
+# CryptICS
 
-Architecture
-
-The CryptICS API
+## 
