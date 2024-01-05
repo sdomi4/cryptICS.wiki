@@ -23,7 +23,40 @@ Ideally, pages should always use server-side rendering both for performance and 
 In short, a module:
 - Must hold all primary logic and API endpoints within a `Plugin()` class
 - Must contain the necessary metadata as class attributes
-- 
+- Must instantiate a FastAPI router to expose endpoints
+- Should use type checking with Pydantic
+
+### Plugin Class
+The main logic of each module is contained in the plugin class. This class hase some set attributes, and is instantiated when loaded as a module by the main program.
+The class does not need any specific constructors, but must contain the following:
+- Attribute `name`: The name prefixed with `plugins.`, so "`plugins.example`"
+- Attribute `dependencies`: List of other modules this module might rely on, e.g. `[plugins.diff, plugins.data_conversion]` to use generic utility plugins
+- Attribute `endpoints`: List of pages that are present in the frontend for this plugin. While this removes full independence of the backend and frontend, it is really useful to build dynamic headers / pages.
+
+Endpoints Format:
+```python
+# Endpoint for the link to be placed on the homepage
+{
+  "uri": "/plugins/example",
+  "tag": "homepage",
+  "description": "Example"
+},
+# Endpoint for a link in the navbar
+{
+  "uri": "/plugins/example/test",
+  "tag": "navbar",
+  "description": "Test"
+}
+```
+Only the tags `homepage` and `navbar` are defined, but additional tags can be added for any wanted functionality. This info is exposed to the frontend through the backend API at `/plugins/homepage` and `/plugins/navbar/{plugin}` respectively.
+The `description` field contains the text that is displayed on the frontend page.
+
+### Metadata
+
+### FastAPI Endpoints
+
+### Type Checking
+
 
 # Creating a new (example) module
 ## Backend
