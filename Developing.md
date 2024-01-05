@@ -28,12 +28,19 @@ In short, a module:
 
 ### Plugin Class
 The main logic of each module is contained in the plugin class. This class hase some set attributes, and is instantiated when loaded as a module by the main program.
-The class does not need any specific constructors, but must contain the following:
+The class does not need any specific constructors, but should contain the following:
 - Attribute `name`: The name prefixed with `plugins.`, so "`plugins.example`"
 - Attribute `dependencies`: List of other modules this module might rely on, e.g. `[plugins.diff, plugins.data_conversion]` to use generic utility plugins
 - Attribute `endpoints`: List of pages that are present in the frontend for this plugin. While this removes full independence of the backend and frontend, it is really useful to build dynamic headers / pages.
+- Attribute `router`: instance of a FastAPI router, can be used to apply settings to all routes of this module
+- Method `register`: used to register API endpoints during module loading. Must either return the fastAPI router or `None` if no API endpoints are used for some reason
+- API Endpoint methods: Any number of FastAPI endpoint methods
 
-Endpoints Format:
+### Metadata
+**Endpoints**:
+This is used to pull information directly into the frontend. While this removes the strong separation of front- and backend, it allows adding new modules and subpages without the need to modify the homepage or the navbar individually.
+
+Format:
 ```python
 # Endpoint for the link to be placed on the homepage
 {
@@ -51,15 +58,115 @@ Endpoints Format:
 Only the tags `homepage` and `navbar` are defined, but additional tags can be added for any wanted functionality. This info is exposed to the frontend through the backend API at `/plugins/homepage` and `/plugins/navbar/{plugin}` respectively.
 The `description` field contains the text that is displayed on the frontend page.
 
-### Metadata
+### FastAPI
+The FastAPI router should be defined for each module seperately, and is then included in `main.py`. This means that individual settings can be applied per router, like a prefix for a module and its pages:
+```python
+    router = APIRouter(
+        prefix="/plugins/example"
+    )
+```
 
-### FastAPI Endpoints
+Then, any number of FastAPI endpoints can be defined to be used as the modules functionality facing the frontend. Ideally, endpoints implement type checking to validate inputs made on the frontend and proper functionality of the backend responses.
+
+The FastAPI setup should follow standard RESTful practices. Data should always be supplied as body parameters, not request parameters.
 
 ### Type Checking
+When creating the FastAPI endpoints, type checking should be used to validate inputs and functionality. To do this, Pydantic can be directly integrated with FastAPI. First, create classes extending Pydantics `BaseModel` and define the parameter types that should be present:
 
+```python
+from pydantic import BaseModel
+
+class ExampleRequest(BaseModel):
+    one: list[int]
+    two: str
+    three: bool
+
+# Pydantic doesn't allow all data types, e.g. a list of dicts is not supported. If needed, import ConfigDict from pydantic and add model_config
+class ExampleResponse(BaseModel):
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+    one: bool
+    two: list
+    three: list[dict]
+```
+
+Then, you can add these types to FastAPI endpoints:
+```python
+@router.post("/example", response_model=ExampleResponse)
+    def example(group_request: ExampleRequest):
+        return None
+```
+This way, the POST request sent to FastAPI is checked if it contains the fields defined in `ExampleRequest`, and the generated response is checked if it contains the fields defined in `ExampleResponse`. These types are also used to generate an automatic swaggerdoc of the API.
 
 # Creating a new (example) module
+Creating a new module is fairly simple – the main complexity is actually implementing the logic of whatever cryptographic principle to be demonstrated.
+
+Example files are provided to serve as a framework to create a new module in the /example folder.
+
+A new module needs at least the following files:
+- a python file in `/backend/plugins`
+- a new folder in `/frontend/src/routes/plugins/` with:
+1. a `locales` folder containing a json file with text in all languages (for now, `de.json` and `en.json`)
+2. a `+page.svelte` for the main module page
+3. a `+page.server.js` if the page needs to pull any information from the backend
+
 ## Backend
+To create a new backend module, copy `empty_plugin_example.py` to `/backend/plugins/` or create a new file, for example `new_module.py` (if an extra internal Python file is needed/wanted, place it in `/backend/util_internal/`):
+```
+| backend
+| `- plugins
+| | `- new_module.py
+| | `- subgroups.py
+| `- util_internal
+| | `- new_util.py
+| `- __init__.py
+| `- main.py
+```
+### Required contents of a module
+When creating a module, start out with imports and creating the plugin class with some required attributes:
+```python
+from fastapi import APIRouter
+from pydantic import BaseModel
 
+class Plugin():
+    name = plugins.new_module
+    dependencies = None
+    endpoints = [
+        {
+            "uri": "/new_module",
+            "tag": "homepage",
+            "description": "New Module"
+        },
+        {
+            "uri": "/new_module/one",
+            "tag": "navbar"
+        },
+        {
+            "uri": "/example/two",
+            "tag": "navbar"
+        }
+    ]
+``` 
+With this, the new module already has:
+- a name
+- dependencies (none in our case)
+- The URL /new_module that will be added to the homepage with the text "New Module"
+- The URLs /new_module/one and /new_module/two that will be added to the navbar of /new_module
 
+### Adding API logic
+Next, add an API router, register method, and some endpoints:
+```python
+    router = APIRouter(
+        prefix="/plugins"
+    )
+
+    def register(self):
+        return self.router
+
+    @router.get("/new_module", response_model=[])
+    def one():
+        # do things
+        return {"message": "example"}
+```
+
+That's already it – the API endpoint `/new_module` will be loaded on the next restart of the fastapi webserver together with the plugin metadata.
 ## Frontend
