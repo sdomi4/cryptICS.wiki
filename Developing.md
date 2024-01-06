@@ -170,3 +170,41 @@ Next, add an API router, register method, and some endpoints:
 
 That's already it – the API endpoint `/new_module` will be loaded on the next restart of the fastapi webserver together with the plugin metadata.
 ## Frontend
+Creating the frontend page is a bit more involved as the actual logic needed heavily depends on the way the corresponding backend is set up. Nevertheless, an empty barebone example is available in `/examples/frontend/`
+
+### Setting up the folder structure for the Frontend
+First, set up a new folder for your module in the `/frontend/src/routes/plugins/` directory, and the requisite subfolders for any subpages. Svelte expects a folder per route, where you can place both your `.svelte` files (basically the HTML for this route), any static files (images, translations, etc.), and `.js` files.
+
+Inside the new folder for your module, create:
+- a nested folder for any subpages you might need, `one` in the example below
+Inside the new folder and each nested subpage folder, create:
+- a locales folder with a JSON file per language, `de.json` and `en.json` for now
+- a `+page.svelte` file for the page
+- a `+page.server.js` file for any Serverside JS needed
+
+The folder structure and the files is a bit overwhelming, but should look something like this:
+```
+| frontend
+| `- src
+| | `- images
+| | `- lib
+| | `- routes
+| | | `- plugins
+| | | | `- subgroups
+| | | | `- new_module
+| | | | | `- one
+| | | | | | `- locales
+| | | | | | | `- de.json
+| | | | | | | `- en.json
+| | | | | | `- +page.svelte
+| | | | | | `- +page.server.js
+| | | | | `- locales
+| | | | | | `- de.json
+| | | | | | `- en.json
+| | | | | `- +page.svelte
+| | | | | `- +page.server.js
+```
+
+### Creating the webpage
+
+### Loading data from the backend
