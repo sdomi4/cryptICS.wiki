@@ -206,5 +206,132 @@ The folder structure and the files is a bit overwhelming, but should look someth
 ```
 
 ### Creating the webpage
+The webpage is the `+page.svelte` file located in each folder for all routes. Subpages are represented by another `+page.svelte` file in a subfolder of a route.
+
+In Svelte, you can use standard HTML syntax, with extra logic possible through Svelte. A few things are required by the standard navbar header included as a Svelte Layout.
+
+First, add a `<script>` tag to add some default logic to interact with the language toggle and title of the page:
+```svelte
+<script>
+  import { title } from '$lib/title';
+  import { onMount } from 'svelte';
+
+  import de from './locales/de.json';
+  import en from './locales/en.json';
+
+  import { language } from '$lib/language';
+  let translation;
+  $: translation = $language === 'en' ? en : de;
+
+
+  onMount(() => {
+      title.set('New Module');
+  });
+</script>
+```
+The `{ title } ` import imports the currently set title from a Svelte store, allowing the title to be modified to whatever we want dynamically using the `onMount()` function.
+
+Then, the language files are imported from the relative `./locales` folder, containing the translated texts to be used in the body. The currently relevant translation can then be accessed using the `translation` variable referring to the field in the JSON file, for example `{translation.infotext}`. The currently active translation is switched by Sveltes reactivity functionality using `$: translation = $language === 'en' ? en : de;`.
+
+Next, create your HTML `<body>` tag with whatever contents you want, and use a `<style>` tag to customize. To load and use data from the backend counterpart of your module, continue below.
+
+A header navbar and footer is included in the default Layout inherited to every plugin. This should require no modification when creating a new module; Navlinks to subpages are loaded from the `endpoints` attribute in the backend and the title is set at load time using `onMount()`.
 
 ### Loading data from the backend
+To load data from the backend, first create a `+page.server.js` next to your `+page.svelte`. This will run server-side only, so the backend API can be connected to locally, and secrets may be stored there.
+
+To load static data from the backend, use a `load()` function in `+page.server.js`:
+```js
+/** @type {import('./$types').PageServerLoad} */
+export async function load({ }) {
+    const apiResponse = await fetch(`http://localhost:8000/plugins/new_module`);
+    const response = await apiResponse.json()
+    return {
+        status: 200,
+        body: response
+    };
+}
+```
+The contents of the response can then be accessed in `+page.svelte` with a simple `let data;` directive; for example rendering the API response in list format using a for-each loop in `+page.svelte`:
+```svelte
+<script>
+    export let data;
+</script>
+
+<body>
+    {#each data.body as element}
+        <div class = "container">
+            <p class="data">{data.description}</p>
+        </div>
+    {/each}
+</body>
+```
+
+To use a form in order to have to user supply data to the backend API, use `actions` instead. In `+page.server.js`:
+```js
+/** @type {import('./$types').PageServerLoad} */
+
+export const actions = {
+  default: async ({ request }) => {
+    const data = await request.formData()
+
+    const apiResponse = await fetch('http://localhost:8000/plugins/new_module/one', {
+      method: 'post',
+      headers: {
+        'Content-Type': 'application/json',
+        'accept': 'application/json'
+      },
+      body: JSON.stringify({
+        "a": data.get("x").split(','),
+        "b": data.get("y"),
+        "c": parseInt(data.get("z"))
+      })
+    });
+  
+    const result = await apiResponse.json();
+    console.log(result);
+    return {
+      status: 200,
+      body: result
+    };
+  }
+};
+```
+
+`request.formData()` contains the form contents, which can be accessed using `data.get()`.
+
+
+In `+page.svelte`, you can then access the response with `let form;`. Make sure to default to empty data to avoid errors before form data is supplied:
+```svelte
+<script>
+    export let form;
+    let data = form?.body.data || []
+</script>
+
+<body>
+    {#each data.body as element}
+        <div class = "container">
+            <p class="data">{data.description}</p>
+        </div>
+    {/each}
+</body>
+```
+
+### Translations
+To have multiple language variants available, JSON files with translated texts are used. Make sure to name each field the same in all translated variants so they can be accessed within the page body.
+
+Example `de.json`:
+```json
+{
+    "one": "Lorem ipsum in German",
+    "two": "More Lorem ipsum in Gemran"
+}
+```
+Example counterpart `en.json`:
+```json
+{
+    "one": "Lorem ipsum but in English",
+    "two": "More Lorem ipsum but in English"
+}
+```
+Then, these translations can be accessed in the Svelte body, using the translations import shown above.
