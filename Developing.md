@@ -237,6 +237,25 @@ Next, create your HTML `<body>` tag with whatever contents you want, and use a `
 
 A header navbar and footer is included in the default Layout inherited to every plugin. This should require no modification when creating a new module; Navlinks to subpages are loaded from the `endpoints` attribute in the backend and the title is set at load time using `onMount()`.
 
+### Translations
+To have multiple language variants available, JSON files with translated texts are used. Make sure to name each field the same in all translated variants so they can be accessed within the page body.
+
+Example `de.json`:
+```json
+{
+    "one": "Lorem ipsum in German",
+    "two": "More Lorem ipsum in Gemran"
+}
+```
+Example counterpart `en.json`:
+```json
+{
+    "one": "Lorem ipsum but in English",
+    "two": "More Lorem ipsum but in English"
+}
+```
+Then, these translations can be accessed in the Svelte body, using the translations import shown above.
+
 ### Loading data from the backend
 To load data from the backend, first create a `+page.server.js` next to your `+page.svelte`. This will run server-side only, so the backend API can be connected to locally, and secrets may be stored there.
 
@@ -317,21 +336,3 @@ In `+page.svelte`, you can then access the response with `let form;`. Make sure 
 </body>
 ```
 
-### Translations
-To have multiple language variants available, JSON files with translated texts are used. Make sure to name each field the same in all translated variants so they can be accessed within the page body.
-
-Example `de.json`:
-```json
-{
-    "one": "Lorem ipsum in German",
-    "two": "More Lorem ipsum in Gemran"
-}
-```
-Example counterpart `en.json`:
-```json
-{
-    "one": "Lorem ipsum but in English",
-    "two": "More Lorem ipsum but in English"
-}
-```
-Then, these translations can be accessed in the Svelte body, using the translations import shown above.
