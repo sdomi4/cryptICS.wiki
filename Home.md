@@ -21,7 +21,7 @@ CryptICS is primarily based on these resources:
 
 CryptICS is being developed by Dominik Schenker with support from Josef Schuler and Ron Porath.
 
-To contribute to CryptICS, see Contributing.md. In short:
+To contribute to CryptICS:
 - Be nice
 - Follow the conventions for modularity laid out in Developing
 - Submit a Pull Request
