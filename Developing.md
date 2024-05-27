@@ -1,6 +1,177 @@
 # Developing for CryptICS
 
-## Modularity
+## Contents
+* **[Getting started](https://github.com/sdomi4/cryptICS/wiki/Developing#getting-started)**: Step by step setup of a new, empty module
+* **Modularity**: In-depth explanation on the modular architecture and the conventions for modules
+* **Reusable Components**: Shared components that can be reused in modules
+* **Common Patterns**: Code snippets for use cases and scenarios that multiple modules can use
+
+# Getting Started
+
+## Installation
+If you haven't set up CryptICS for developing yet, check out the [Installation guide](https://github.com/sdomi4/cryptICS/wiki/Installation).
+
+## Creating a new backend module
+Creating a new module is fairly simple – the main complexity is actually implementing the logic of whatever cryptographic principle to be demonstrated.
+If you just want to get going, you can find an empty example module to use as a starting point under [/example/backend/empty_plugin_example.py](https://github.com/sdomi4/cryptICS/blob/main/example/backend/empty_plugin_example.py).
+
+### Creating the plugin file
+To create a new backend module, copy the empty example module linked above to `/backend/plugins/` or create a new file in the same folder. This file will hold the API endpoints to be used.
+
+If you want to add some extra logic to be reused in multiple endpoints or even modules, create a new file in `/backend/util_internal`. You can then import the logic created there in your plugin file (where example is your filename):
+```python
+from backend.util_internal.example import Class, method
+```
+
+### Setting up plugin metadata and required structure
+When creating a module, start out with imports and creating the plugin class with some required attributes. For more details on the structure and conventions, see [the module conventions](https://github.com/sdomi4/cryptICS/wiki/Developing#conventions-for-a-module).
+```python
+# needed to set up API routes
+from fastapi import APIRouter
+# needed for type checking
+from pydantic import BaseModel
+
+# All logic/endpoints are contained in the Plugin class
+class Plugin():
+    # the new module name, needed as an identifier
+    name = plugins.new_module
+    # a list of names of modules needed for this to work
+    dependencies = None
+    # defining the main page for this module in the frontend with translations for the title
+    endpoints = [
+        {
+            "uri": "/plugins/new_module",
+            "tag": "homepage",
+            "description": {
+                "de": "Beispiel",
+                "en": "Example"
+            }
+        }
+    ]
+``` 
+With this, the new module already has:
+- a name
+- dependencies (none in our case), don't worry about these unless it's expected to run this module seperately somehow
+- The URL /plugins/new_module that will be added to the homepage with the text "Beispiel"/"Example" depending on the selected language in the frontend
+
+This means no edits to the homepage are necessary to have the new module appear on the homepage. If you want to test something out without adding it to the front page, you can just set `endpoints = []` and nothing is added to the homepage.
+
+### Adding API logic
+Next, add an API router, register method, and some endpoints:
+```python
+    router = APIRouter(
+        prefix="/plugins"
+    )
+
+    def register(self):
+        return self.router
+
+    @router.get("/new_module", response_model=[])
+    def one():
+        # do things
+        return {"message": "example"}
+```
+
+That's already it – the API endpoint `/plugins/new_module` will be loaded on the next restart of the fastapi webserver together with the plugin metadata. With this, you can also see and test the created API endpoints in FastAPIs automatically created [docs page](https://localhost:8000/docs).
+
+## Creating a new frontend module
+Creating the frontend page is a bit more involved as the actual logic needed heavily depends on the way the corresponding backend is set up. Nevertheless, an empty barebone example is available in under [/example/frontend/](https://github.com/sdomi4/cryptICS/tree/main/example/frontend).
+
+### Setting up the folder structure for the Frontend
+First, set up a new folder for your module in the `/frontend/src/routes/plugins/` directory, and the requisite subfolders for any subpages. Svelte expects a folder per route, where you can place both your `.svelte` files (basically the HTML for this route), any static files (images, translations, etc.), and `.js` files.
+
+Inside the new folder for your module, create:
+- a nested folder for any subpages you might need
+Inside the new folder and each nested subpage folder, create:
+- a locales folder with a JSON file per language, `de.json` and `en.json` for now
+- a `+page.svelte` file for the page
+
+### Setting up the page
+The webpage is the `+page.svelte` file located in each folder for all routes. Subpages are represented by another `+page.svelte` file in a subfolder of a route. The Page automatically inherits a navbar and a footer from a Svelte Layout. 
+
+In Svelte, you can use standard HTML syntax, with extra logic possible through Svelte. A few things are required by the standard navbar header included as a Svelte Layout.
+
+First, add a `<script>` tag to add some default logic to interact with the language toggle and the navbar:
+```svelte
+<script>
+    import '../../../style/globalStyle.css'
+        
+    import { title } from '$lib/title';
+    import { backLink } from '$lib/title'
+    import { pageTitle } from '$lib/stores.js';
+
+    import de from './locales/de.json';
+    import en from './locales/en.json';
+
+    import { language } from '$lib/language';
+
+    export let data;
+    console.log(data);
+
+    let translation;
+    $: {
+        translation = $language === 'en' ? en : de;
+        title.set(translation.title);
+        backLink.set('/plugins/example');
+        pageTitle.set(translation.overviewtitle);
+    }
+</script>
+```
+The `title`, `backLink`, and `pageTitle`  imports are used to interact with the navbar and set these values dynamically. The language files are imported from the relative ./locales folder, containing the translated texts to be used in the body. The currently relevant translation can then be accessed using the translation variable referring to the field in the JSON file, for example {translation.infotext}. The currently active translation is switched by Sveltes reactivity functionality. Updating the titles and all `{translation}` variables.
+
+Next, create your HTML <body> tag with whatever contents you want, and use a <style> tag to customize. To load and use data from the backend counterpart of your module, see the common patterns below.
+
+There are some reusable components for common subjects (e.g. visualizing blocks of binary or hex data), to see how to use them on your page, check out the Components section.
+
+### Translation files
+
+To have multiple language variants available, JSON files with translated texts are used. Make sure to name each field the same in all translated variants so they can be accessed within the page body.
+
+Example `de.json`:
+```json
+{
+    "one": "Lorem ipsum in German",
+    "two": "More Lorem ipsum in German"
+}
+```
+Example counterpart `en.json`:
+```json
+{
+    "one": "Lorem ipsum but in English",
+    "two": "More Lorem ipsum but in English"
+}
+```
+
+### Loading data
+
+There are more or less three ways to load data from the backend API to be used on your page:
+- Using a `load` function to load data on page load once (easiest, but can't use user input). If you want to load some static data (for example a random question to practice some calculations) once, without needing any further backend calls, this is the way to go.
+
+- Using an `actions` function to load data after a form is submitted (easy, can use user input, but is a bit clunky). If you have one user input (for example submitting a string for encryption), not requiring any further backend calls, this is the way to go.
+
+- Using a separate path in the frontend passing the data to the backend (trickier to handle, but can handle user data dynamically). If you need multiple dynamic user inputs (for example having the user introduce multiple faults in a ciphertext, one at a time), or can't have the page reload after the form submission, this is the way to go.
+
+Depending on what you want to do with your page, you can get code snippets for setting up each variant below.
+
+## Adding functionality to an existing module
+If you want to add extra functionality (e.g. a new visualisation on it's own subpage) to an existing page/module, you will need to go through some of the code and make a few (small) modifications.
+
+### Backend
+In the backend, simply add routes to an existing module file, or simply create a new file and don't export any endpoints to be listed on the homepage. If you want to use existing logic, make sure to consult the [FastAPI swaggerdoc](http://localhost:8000/docs) for an easy overview of what's in place already.
+
+### Frontend
+Each module currently has an overview page, located at `/frontend/src/routes/plugins/{plugin}/+page.svelte`. This overview page provides a short intro and a link to individual visualisations or exercises relating to the module subject. Assuming you want to add a new one, you can just add an extra `div` with a new section in the page body:
+```svelte
+    <div class="sectioncontainer">
+        {translation.introductiontext}
+        <div class="sectionlink">
+          <a href='/plugins/example/subpage'>{translation.title}</a>  
+        </div>
+    </div>
+```
+Make sure to add your introductory text and the title of the subpage to the translation files as well, and you're all set.
+Other than that, no extra modifications should be necessary when adding a new visualisation, and you can work entirely within your subdirectory.
+# Modularity
 To enable easy expansion of CryptICS without needing to extensively understand the codebase, CryptICS is built with modularity in mind.
 
 As long as some conventions are followed when creating a module, new modules are automatically loaded and integrated into the frontend without any changes to the existing code.
@@ -97,166 +268,11 @@ Then, you can add these types to FastAPI endpoints:
 ```
 This way, the POST request sent to FastAPI is checked if it contains the fields defined in `ExampleRequest`, and the generated response is checked if it contains the fields defined in `ExampleResponse`. These types are also used to generate an automatic swaggerdoc of the API.
 
-# Creating a new (example) module
-Creating a new module is fairly simple – the main complexity is actually implementing the logic of whatever cryptographic principle to be demonstrated.
+# Reusable Components
 
-Example files are provided to serve as a framework to create a new module in the /example folder.
+# Common Patterns
 
-A new module needs at least the following files:
-- a python file in `/backend/plugins`
-- a new folder in `/frontend/src/routes/plugins/` with:
-1. a `locales` folder containing a json file with text in all languages (for now, `de.json` and `en.json`)
-2. a `+page.svelte` for the main module page
-3. a `+page.server.js` if the page needs to pull any information from the backend
-
-## Backend
-To create a new backend module, copy `empty_plugin_example.py` to `/backend/plugins/` or create a new file, for example `new_module.py` (if an extra internal Python file is needed/wanted, place it in `/backend/util_internal/`):
-```
-| backend
-| `- plugins
-| | `- new_module.py
-| | `- subgroups.py
-| `- util_internal
-| | `- new_util.py
-| `- __init__.py
-| `- main.py
-```
-### Required contents of a module
-When creating a module, start out with imports and creating the plugin class with some required attributes:
-```python
-from fastapi import APIRouter
-from pydantic import BaseModel
-
-class Plugin():
-    name = plugins.new_module
-    dependencies = None
-    endpoints = [
-        {
-            "uri": "/new_module",
-            "tag": "homepage",
-            "description": "New Module"
-        },
-        {
-            "uri": "/new_module/one",
-            "tag": "navbar"
-        },
-        {
-            "uri": "/example/two",
-            "tag": "navbar"
-        }
-    ]
-``` 
-With this, the new module already has:
-- a name
-- dependencies (none in our case)
-- The URL /new_module that will be added to the homepage with the text "New Module"
-- The URLs /new_module/one and /new_module/two that will be added to the navbar of /new_module
-
-### Adding API logic
-Next, add an API router, register method, and some endpoints:
-```python
-    router = APIRouter(
-        prefix="/plugins"
-    )
-
-    def register(self):
-        return self.router
-
-    @router.get("/new_module", response_model=[])
-    def one():
-        # do things
-        return {"message": "example"}
-```
-
-That's already it – the API endpoint `/new_module` will be loaded on the next restart of the fastapi webserver together with the plugin metadata.
-## Frontend
-Creating the frontend page is a bit more involved as the actual logic needed heavily depends on the way the corresponding backend is set up. Nevertheless, an empty barebone example is available in `/examples/frontend/`
-
-### Setting up the folder structure for the Frontend
-First, set up a new folder for your module in the `/frontend/src/routes/plugins/` directory, and the requisite subfolders for any subpages. Svelte expects a folder per route, where you can place both your `.svelte` files (basically the HTML for this route), any static files (images, translations, etc.), and `.js` files.
-
-Inside the new folder for your module, create:
-- a nested folder for any subpages you might need, `one` in the example below
-Inside the new folder and each nested subpage folder, create:
-- a locales folder with a JSON file per language, `de.json` and `en.json` for now
-- a `+page.svelte` file for the page
-- a `+page.server.js` file for any Serverside JS needed
-
-The folder structure and the files is a bit overwhelming, but should look something like this:
-```
-| frontend
-| `- src
-| | `- images
-| | `- lib
-| | `- routes
-| | | `- plugins
-| | | | `- subgroups
-| | | | `- new_module
-| | | | | `- one
-| | | | | | `- locales
-| | | | | | | `- de.json
-| | | | | | | `- en.json
-| | | | | | `- +page.svelte
-| | | | | | `- +page.server.js
-| | | | | `- locales
-| | | | | | `- de.json
-| | | | | | `- en.json
-| | | | | `- +page.svelte
-| | | | | `- +page.server.js
-```
-
-### Creating the webpage
-The webpage is the `+page.svelte` file located in each folder for all routes. Subpages are represented by another `+page.svelte` file in a subfolder of a route.
-
-In Svelte, you can use standard HTML syntax, with extra logic possible through Svelte. A few things are required by the standard navbar header included as a Svelte Layout.
-
-First, add a `<script>` tag to add some default logic to interact with the language toggle and title of the page:
-```svelte
-<script>
-  import { title } from '$lib/title';
-  import { onMount } from 'svelte';
-
-  import de from './locales/de.json';
-  import en from './locales/en.json';
-
-  import { language } from '$lib/language';
-  let translation;
-  $: translation = $language === 'en' ? en : de;
-
-
-  onMount(() => {
-      title.set('New Module');
-  });
-</script>
-```
-The `{ title } ` import imports the currently set title from a Svelte store, allowing the title to be modified to whatever we want dynamically using the `onMount()` function.
-
-Then, the language files are imported from the relative `./locales` folder, containing the translated texts to be used in the body. The currently relevant translation can then be accessed using the `translation` variable referring to the field in the JSON file, for example `{translation.infotext}`. The currently active translation is switched by Sveltes reactivity functionality using `$: translation = $language === 'en' ? en : de;`.
-
-Next, create your HTML `<body>` tag with whatever contents you want, and use a `<style>` tag to customize. To load and use data from the backend counterpart of your module, continue below.
-
-A header navbar and footer is included in the default Layout inherited to every plugin. This should require no modification when creating a new module; Navlinks to subpages are loaded from the `endpoints` attribute in the backend and the title is set at load time using `onMount()`.
-
-### Translations
-To have multiple language variants available, JSON files with translated texts are used. Make sure to name each field the same in all translated variants so they can be accessed within the page body.
-
-Example `de.json`:
-```json
-{
-    "one": "Lorem ipsum in German",
-    "two": "More Lorem ipsum in Gemran"
-}
-```
-Example counterpart `en.json`:
-```json
-{
-    "one": "Lorem ipsum but in English",
-    "two": "More Lorem ipsum but in English"
-}
-```
-Then, these translations can be accessed in the Svelte body, using the translations import shown above.
-
-### Loading data from the backend
+## Loading data from the backend
 To load data from the backend, first create a `+page.server.js` next to your `+page.svelte`. This will run server-side only, so the backend API can be connected to locally, and secrets may be stored there.
 
 To load static data from the backend, use a `load()` function in `+page.server.js`:
