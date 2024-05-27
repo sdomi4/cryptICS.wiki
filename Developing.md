@@ -270,6 +270,18 @@ This way, the POST request sent to FastAPI is checked if it contains the fields 
 
 # Reusable Components
 
+## Tab viewer
+
+## Data visualisations
+
+### Static data blocks
+
+### Data blocks highlighting differences
+
+### Clickable data blocks
+
+### Block Cipher Mode visualisations
+
 # Common Patterns
 
 ## Loading data from the backend
