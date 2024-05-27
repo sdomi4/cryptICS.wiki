@@ -2,9 +2,9 @@
 
 ## Contents
 * **[Getting started](https://github.com/sdomi4/cryptICS/wiki/Developing#getting-started)**: Step by step setup of a new, empty module
-* **Modularity**: In-depth explanation on the modular architecture and the conventions for modules
-* **Reusable Components**: Shared components that can be reused in modules
-* **Common Patterns**: Code snippets for use cases and scenarios that multiple modules can use
+* **[Modularity](https://github.com/sdomi4/cryptICS/wiki/Developing#modularity)**: In-depth explanation on the modular architecture and the conventions for modules
+* **[Reusable Components](https://github.com/sdomi4/cryptICS/wiki/Developing#reusable-components)**: Shared components that can be reused in modules
+* **[Common Patterns](https://github.com/sdomi4/cryptICS/wiki/Developing#common-patterns)**: Code snippets for use cases and scenarios that multiple modules can use
 
 # Getting Started
 
@@ -269,18 +269,109 @@ Then, you can add these types to FastAPI endpoints:
 This way, the POST request sent to FastAPI is checked if it contains the fields defined in `ExampleRequest`, and the generated response is checked if it contains the fields defined in `ExampleResponse`. These types are also used to generate an automatic swaggerdoc of the API.
 
 # Reusable Components
+All reusable components can be found in `/frontend/src/lib/`. Below are the ones most suited for reuse. If you create any components, the `lib` directory is a good place to put them.
 
 ## Tab viewer
+Creates multiple interactive tabs on the same page. Useful if you want to show the same concept multiple ways (e.g., one tab per block cipher mode).
+There is a component handling the tab logic, which in turn expects a component for the content of each tab (you can reuse the same component with different props).
+
+### Importing
+```svelte
+import Tabs from '$lib/Tabs.svelte';
+// The component containing the tab contents:
+import TabContentExample from '$lib/ecctabs/TabContentExample.svelte';
+```
+
+To set up the tabs, create an array called `tabs`, containing the necessary info. Each tab object shoud have a label (note how it can use the translations), the component being passed as the tab contents, and optionally props passed to that component (note how you can also pass the translation to the component):
+```svelte
+  $: tabs = [
+    { label: translation.firstTab,
+		 value: 1,
+		 component: TabContentExample,
+         props: {prop1: exampleVar, translation: translation}
+		},
+    { label: translation.secondTab,
+		 value: 2,
+		 component: TabContentExample,
+         props: {prop1: exampleVar2, translation: translation}
+		},
+    { label: translation.thirdTab,
+		 value: 3,
+		 component: TabContentExample,
+         props: {prop1: exampleVar3, translation: translation}
+		}
+  ];
+```
+
+Then, in the body, simply add the Tabs component:
+```svelte
+  <div class="tabs">
+    <Tabs {tabs} />
+  </div>
+```
+You can also add an `on:click` handler to react to the selected tab outside of the `Tabs` component.
 
 ## Data visualisations
+These components are useful to display raw data in readable blocks. All of the components accept an array, and create a block of data per item in the array. The length of the data in each item can vary, the blocks are set up to linebreak after 16 characters (creating a neat square for a block of 128 characters, with 8 lines of 16).
+
+Example blocks with binary data:
+
+![image](https://github.com/sdomi4/cryptICS/assets/84572334/435ba121-a83e-4649-96a7-6c000f0e9df1)
 
 ### Static data blocks
+If you just need a static, non-interactive visualisation of raw data. Accepts an array of strings, pass an array with 1 item for a single block.
+
+```svelte
+<script>
+  import BlockViewer from '$lib/BlockViewer.svelte';
+</script>
+
+<body>
+  <BlockViewer binaryblocks={arrayOfData} />
+</body>
+```
+Despite the name `binaryblocks`, the BlockViewer accepts any array of strings as a prop, and can handle hex or any other data as well.
 
 ### Data blocks highlighting differences
+If you want to highlight changes happening to data in real time (e.g. when introducing faults to the ciphertext transmission). Accepts two arrays of strings **of the same length**.
+
+```svelte
+<script>
+  import ComparisonBlockViewer from '$lib/ComparisonBlockViewer.svelte';
+</script>
+
+<body>
+  <ComparisonBlockViewer original={[originalString]} modified={[modifiedString]}/>
+</body>
+```
+Note how a string is passed as a single item within an array to create a single block. The component shows the `modified` prop, highlighting all characters that have changed when compared to the `original` prop:
+
+![image](https://github.com/sdomi4/cryptICS/assets/84572334/3e2b72e2-8cf7-4c25-9f69-56306ea248cb)
 
 ### Clickable data blocks
+If you want the user to be able to interact with the data displayed in a block, useful to let the user modify data dynamically. Accepts an array of strings and a click handler function.
 
-### Block Cipher Mode visualisations
+```svelte
+<script>
+  import ClickableBlockViewer from '$lib/ClickableBlockViewer.svelte';
+
+  function handleBlockClick(letter, block, index) {
+    // letter: the clicked character
+    // block: the index of the block containing the letter
+    // index: the index of the clicked letter within the block
+
+    // do something with the modified data
+    doStuff(block, index);
+  }
+</script>
+
+<body>
+  <ClickableBlockViewer binaryblocks={arrayOfData} onLetterClick={handleBlockClick}/>
+</body>
+```
+Note the click handler function and what information it receives from the ClickableBlockViewer. The clicked character is highlighted, and the highlight is removed if clicked again. The ClickableBlockViewer does not update any data, you will need to update the `arrayOfData` prop yourself if you want it to reflect the intended change (e.g. flipping a bit).
+
+## Block Cipher Mode visualisations
 
 # Common Patterns
 
