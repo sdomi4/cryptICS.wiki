@@ -376,14 +376,27 @@ Note the click handler function and what information it receives from the Clicka
 # Common Patterns
 
 ## Loading data from the backend
+These loading patterns also can be combined, a common use case is initially loading some default or random data using a `load` function, and then updating that data dynamically through a seperate frontend route.
+### Page load data
 To load data from the backend, first create a `+page.server.js` next to your `+page.svelte`. This will run server-side only, so the backend API can be connected to locally, and secrets may be stored there.
 
-To load static data from the backend, use a `load()` function in `+page.server.js`:
+To load static data from the backend, use a `load()` function in `+page.server.js`. This is run once on page load, and can be both a GET or POST request:
 ```js
-/** @type {import('./$types').PageServerLoad} */
+import { API_BASE_URL } from '$lib/config';
 export async function load({ }) {
-    const apiResponse = await fetch(`http://localhost:8000/plugins/new_module`);
-    const response = await apiResponse.json()
+    const apiResponse = await fetch(`${API_BASE_URL}/plugins/example/endpoint`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'accept': 'application/json'
+        },
+        body: JSON.stringify({
+            initial_data: 42,
+            modifier: 2
+        })
+    });
+    const response = await apiResponse.json();
+    console.log(response)
     return {
         status: 200,
         body: response
@@ -399,30 +412,32 @@ The contents of the response can then be accessed in `+page.svelte` with a simpl
 <body>
     {#each data.body as element}
         <div class = "container">
-            <p class="data">{data.description}</p>
+            <p class="data">{data.body.description}</p>
         </div>
     {/each}
 </body>
 ```
 
-To use a form in order to have to user supply data to the backend API, use `actions` instead. In `+page.server.js`:
+### Loading data from a form input
+To use a form in order to have to user supply data to the backend API, use `actions` instead. In the same file`+page.server.js`, instead have:
 ```js
-/** @type {import('./$types').PageServerLoad} */
-
+import { API_BASE_URL } from '$lib/config';
 export const actions = {
   default: async ({ request }) => {
+    console.log(request);
     const data = await request.formData()
-
-    const apiResponse = await fetch('http://localhost:8000/plugins/new_module/one', {
+    console.log("===================")
+    console.log(data);
+    const apiResponse = await fetch(`${API_BASE_URL}/plugins/groups/subgroups`, {
       method: 'post',
       headers: {
         'Content-Type': 'application/json',
         'accept': 'application/json'
       },
       body: JSON.stringify({
-        "a": data.get("x").split(','),
-        "b": data.get("y"),
-        "c": parseInt(data.get("z"))
+        "things": data.get("an array").split(','),
+        "thing": data.get("a string"),
+        "int": parseInt(data.get("a number"))
       })
     });
   
@@ -435,9 +450,8 @@ export const actions = {
   }
 };
 ```
-
 `request.formData()` contains the form contents, which can be accessed using `data.get()`.
-
+If you want to handle some form inputs differently from the same page (e.g. conditionally showing different forms), you can define seperate actions for each form instead of the `default` action.
 
 In `+page.svelte`, you can then access the response with `let form;`. Make sure to default to empty data to avoid errors before form data is supplied:
 ```svelte
@@ -454,4 +468,51 @@ In `+page.svelte`, you can then access the response with `let form;`. Make sure 
     {/each}
 </body>
 ```
+Note that even though Svelte handles the form submission on the same page, it causes a page reload and you will lose any other data / modifications made.
+This means that handling multiple sequential user inputs or updating data live while maintaining state is hard.
 
+### Dynamically loading data from the frontend
+As an alternative to using a +page.server.js file to load data once (more or less), we can use a seperate route in the frontend, which then runs server side.
+
+First, create a new frontend route for your call. Existing routes of this type are located in `/frontend/src/routes/backend`, although they can be placed anywhere really. Create a new subfolder / route for your backend call, and create a `+server.js` file inside:
+```js
+import { API_BASE_URL } from '$lib/config';
+
+export async function POST({ request }) {
+    const requestBody = await request.json();
+    const response = await fetch(`${API_BASE_URL}/plugins/blockciphers/faults`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'accept': 'application/json'
+        },
+        body: JSON.stringify(requestBody)
+    });
+    const data = await response.json();
+    return new Response(JSON.stringify(data), {
+      headers: { 'Content-Type': 'application/json' }
+    });
+}
+```
+In this route, ideally just pass on a readymade payload to avoid spreading out the logic across multiple files. Logic should best be handled directly within the page.
+
+In the `+page.svelte` script tag, add a function which calls this frontend route:
+```svelte
+    async function updateThings() {
+        const payload = JSON.stringify({
+            initial_data: initialData,
+            modifier: modifier
+        });
+        const response = await fetch('/backend/homomorphic', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: payload
+        })
+
+        const updated_data = await response.json();
+    }
+```
+Then, just bind this function to user action, and remember to do something with the response data, using Sveltes reactivity.
