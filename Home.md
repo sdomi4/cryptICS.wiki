@@ -5,7 +5,7 @@
 - Developing: How to develop modules for CryptICS
 
 ## About
-CryptICS was started as a demonstrtion tool for the KRYPTO lecture at HSLU by Josef Schuler.
+CryptICS was started as a demonstration tool for the KRYPTO lecture at HSLU by Josef Schuler.
 
 The tool aims to allow demonstrating and interactively learning cryptographic principles and foundational mathematical elements of cryptography.
 
