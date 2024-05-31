@@ -371,7 +371,26 @@ If you want the user to be able to interact with the data displayed in a block, 
 ```
 Note the click handler function and what information it receives from the ClickableBlockViewer. The clicked character is highlighted, and the highlight is removed if clicked again. The ClickableBlockViewer does not update any data, you will need to update the `arrayOfData` prop yourself if you want it to reflect the intended change (e.g. flipping a bit).
 
-## Block Cipher Mode visualisations
+## Data Blocks with input
+If you want the user to be able to input a value into one of the data blocks. Accepts a handler function and the initial value the block should have.
+```svelte
+<script>
+  function handleModifierChange(event) {
+        if (event.detail === "") {
+            return;
+        }
+        inputValue = event.detail;
+        
+        // do things with the user input
+  }
+
+  let initialValue = 42;
+</script>
+
+<body>
+  <BlockInput on:inputChange={handleInputChange} inputValue={initialValue}/>
+</body>
+```
 
 # Common Patterns
 
